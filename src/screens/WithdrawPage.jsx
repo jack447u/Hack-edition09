@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { db, ref, push, set, get, update, onValue } from '../firebase';
+import { db, ref, push, set, get, update, onValue, runTransaction } from '../firebase';
 import { WITHDRAW_MIN, WITHDRAW_MAX, WITHDRAW_DAILY_LIMIT } from '../utils/constants';
 import Layout from '../components/Layout';
 
@@ -80,10 +80,16 @@ export default function WithdrawPage() {
         ifsc: bankIfsc.trim().toUpperCase(),
       };
 
+      const balRef = ref(db, `Users/${user.firebaseKey}/walletBalance`);
+      await runTransaction(balRef, (currentBalance) => {
+        if (currentBalance === null) return 0;
+        if (currentBalance < amt) return;
+        return Math.round((currentBalance - amt) * 100) / 100;
+      });
+
       await update(ref(db, `Users/${user.firebaseKey}`), {
         bankDetails,
         bankDetailsSaved: true,
-        walletBalance: Math.round((balance - amt) * 100) / 100,
       });
 
       const wdData = {

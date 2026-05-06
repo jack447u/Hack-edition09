@@ -1,36 +1,61 @@
 {
   "rules": {
     "Users": {
-      ".read": true,
-      ".write": true
+      "$userId": {
+        ".read": true,
+        ".write": true,
+        "walletBalance": {
+          ".validate": "newData.isNumber()"
+        },
+        "passwordHash": {
+          ".read": false
+        },
+        "bankDetails": {
+          ".validate": "newData.hasChildren(['name', 'account', 'ifsc'])"
+        }
+      }
     },
     "uidCounter": {
       ".read": true,
-      ".write": true
+      ".write": true,
+      ".validate": "newData.isNumber() && newData.val() >= 1000"
     },
     "CurrentPeriod": {
       ".read": true,
-      ".write": true
+      ".write": true,
+      ".validate": "newData.hasChildren(['periodId', 'startTimestamp', 'endTimestamp', 'status'])"
     },
     "AdminPredictedResults": {
       ".read": false,
-      ".write": true
+      ".write": false
     },
     "Results": {
       ".read": true,
-      ".write": true
+      "$periodId": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['number', 'color', 'bigSmall', 'timestamp']) && newData.child('number').isNumber()"
+      }
     },
     "Bets": {
       ".read": true,
-      ".write": true
+      "$betId": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['userUid', 'periodId', 'selectionType', 'selectionValue', 'amount', 'status'])"
+      }
     },
     "DepositRequests": {
       ".read": true,
-      ".write": true
+      "$requestId": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['userUid', 'amount', 'utr', 'status', 'createdAt'])"
+      }
     },
     "WithdrawalRequests": {
       ".read": true,
-      ".write": true
+      "$requestId": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['userUid', 'amount', 'bankDetails', 'status', 'createdAt'])"
+      }
     },
     "FallbackCounter": {
       ".read": true,

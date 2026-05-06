@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { db, ref, onValue, get, set, update, push } from '../firebase';
+import { db, ref, onValue, get, set, update } from '../firebase';
 import { generatePeriodId, FALLBACK_SEQUENCE, getBigSmallForNumber, getColorForNumber, BET_BLOCK_SECONDS, PAYOUTS } from '../utils/constants';
 
 export default function Timer({ onPeriodChange, onBettingBlocked, onResultRelease }) {
@@ -15,6 +15,21 @@ export default function Timer({ onPeriodChange, onBettingBlocked, onResultReleas
     const offsetRef = ref(db, '.info/serverTimeOffset');
     const unsub = onValue(offsetRef, (snap) => {
       setServerOffset(snap.val() || 0);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const resultsRef = ref(db, 'Results');
+    const unsub = onValue(resultsRef, (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.val();
+      const keys = Object.keys(data);
+      const latestPeriod = keys[keys.length - 1];
+      if (latestPeriod && latestPeriod !== lastProcessedRef.current) {
+        lastProcessedRef.current = latestPeriod;
+        if (onResultRelease) onResultRelease(latestPeriod, data[latestPeriod]);
+      }
     });
     return () => unsub();
   }, []);
@@ -53,38 +68,31 @@ export default function Timer({ onPeriodChange, onBettingBlocked, onResultReleas
     lastProcessedRef.current = period;
 
     try {
-      const adminRef = ref(db, `AdminPredictedResults/${period}`);
-      const adminSnap = await get(adminRef);
-
-      let resultNumber;
-      let resultColor;
-      let resultBigSmall;
-
-      if (adminSnap.exists()) {
-        const adminResult = adminSnap.val();
-        resultNumber = adminResult.number;
-        resultColor = adminResult.color;
-        resultBigSmall = adminResult.bigSmall;
-        await set(adminRef, null);
-      } else {
-        const seq = FALLBACK_SEQUENCE;
-        let idx = fallbackIndexRef.current;
-        if (fallbackReverseRef.current) {
-          resultNumber = seq[seq.length - 1 - (idx % seq.length)];
-        } else {
-          resultNumber = seq[idx % seq.length];
-        }
-        idx++;
-        if (idx >= seq.length) {
-          idx = 0;
-          fallbackReverseRef.current = !fallbackReverseRef.current;
-        }
-        fallbackIndexRef.current = idx;
-
-        const colors = getColorForNumber(resultNumber);
-        resultColor = colors[0];
-        resultBigSmall = getBigSmallForNumber(resultNumber);
+      const existingRef = ref(db, `Results/${period}`);
+      const existingSnap = await get(existingRef);
+      if (existingSnap.exists()) {
+        if (onResultRelease) onResultRelease(period, existingSnap.val());
+        return;
       }
+
+      const seq = FALLBACK_SEQUENCE;
+      let idx = fallbackIndexRef.current;
+      let resultNumber;
+      if (fallbackReverseRef.current) {
+        resultNumber = seq[seq.length - 1 - (idx % seq.length)];
+      } else {
+        resultNumber = seq[idx % seq.length];
+      }
+      idx++;
+      if (idx >= seq.length) {
+        idx = 0;
+        fallbackReverseRef.current = !fallbackReverseRef.current;
+      }
+      fallbackIndexRef.current = idx;
+
+      const colors = getColorForNumber(resultNumber);
+      const resultColor = colors[0];
+      const resultBigSmall = getBigSmallForNumber(resultNumber);
 
       const resultData = {
         number: resultNumber,
@@ -93,7 +101,7 @@ export default function Timer({ onPeriodChange, onBettingBlocked, onResultReleas
         timestamp: Date.now(),
       };
 
-      await set(ref(db, `Results/${period}`), resultData);
+      await set(existingRef, resultData);
       await processPayouts(period, resultData);
 
       if (onResultRelease) onResultRelease(period, resultData);
@@ -111,7 +119,6 @@ export default function Timer({ onPeriodChange, onBettingBlocked, onResultReleas
 
       const bets = betsSnap.val();
       const updates = {};
-
       const userWinnings = {};
 
       for (const betId in bets) {
@@ -151,7 +158,8 @@ export default function Timer({ onPeriodChange, onBettingBlocked, onResultReleas
 
       for (const uid in userWinnings) {
         const userKey = `user_${uid}`;
-        const userSnap = await get(ref(db, `Users/${userKey}/walletBalance`));
+        const balRef = ref(db, `Users/${userKey}/walletBalance`);
+        const userSnap = await get(balRef);
         if (userSnap.exists()) {
           updates[`Users/${userKey}/walletBalance`] = Math.round((userSnap.val() + userWinnings[uid]) * 100) / 100;
         }

@@ -167,10 +167,10 @@ exports.updateCurrentPeriod = functions.pubsub
   .onRun(async () => {
     const now = new Date();
     const periodId = generatePeriodId(now);
-    const startTimestamp = new Date(
+    const startTimestamp = Date.UTC(
       now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(),
       now.getUTCHours(), now.getUTCMinutes(), 0
-    ).getTime();
+    );
 
     await db.ref('CurrentPeriod').set({
       periodId,
