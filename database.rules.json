@@ -1,0 +1,40 @@
+{
+  "rules": {
+    "Users": {
+      ".read": true,
+      ".write": true
+    },
+    "uidCounter": {
+      ".read": true,
+      ".write": true
+    },
+    "CurrentPeriod": {
+      ".read": true,
+      ".write": true
+    },
+    "AdminPredictedResults": {
+      ".read": false,
+      ".write": true
+    },
+    "Results": {
+      ".read": true,
+      ".write": true
+    },
+    "Bets": {
+      ".read": true,
+      ".write": true
+    },
+    "DepositRequests": {
+      ".read": true,
+      ".write": true
+    },
+    "WithdrawalRequests": {
+      ".read": true,
+      ".write": true
+    },
+    "FallbackCounter": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}
